@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#070a18">
+  <meta name="description" content="BOLTBOUND — a roguelite twin-stick bullet hell. Dodge bullet walls, scavenge weapon mods, pick your sectors and dismantle the Scrap Titan.">
+  <title>BOLTBOUND — Scrapstorm Protocol</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a18'/%3E%3Cpath d='M36 6 14 36h14l-4 22 26-34H34z' fill='%23ffd23f' stroke='%23070a18' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body data-mode="title">
+  <div class="space-decor" aria-hidden="true"></div>
+
+  <div id="viewport">
+    <canvas id="game" width="1920" height="1080" aria-label="Boltbound game arena"></canvas>
+
+    <!-- ================================================================ HUD -->
+    <div id="hud" class="hidden">
+      <div id="hurt-vignette" class="vignette vignette-hurt"></div>
+      <div id="shield-vignette" class="vignette vignette-shield"></div>
+
+      <div class="hud-top">
+        <div class="hud-health cut-panel">
+          <div class="hud-micro"><span>HULL INTEGRITY</span><span class="hud-pilot">JUNO “SPARKPLUG” VEX</span></div>
+          <div class="health-row">
+            <div id="hearts" class="hearts"></div>
+            <div id="shield-pips" class="shield-pips hidden"></div>
+          </div>
+        </div>
+
+        <div class="hud-sector">
+          <div class="sector-tag" id="sector-tag">SECTOR 01 / 06</div>
+          <div class="sector-name" id="sector-name">SCRAP DOCKS</div>
+          <div class="wave-row">
+            <span id="wave-label">STANDBY</span>
+            <div class="wave-track"><i id="wave-fill"></i></div>
+            <span id="enemy-count">0 HOSTILES</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-bolts cut-panel">
+            <span class="hud-micro">SCRAP</span>
+            <div class="bolt-total"><i class="bolt-ico">✦</i><b id="bolt-amount">0</b></div>
+          </div>
+          <div class="hud-time"><span>TIME</span><b id="run-time">0:00</b></div>
+          <button id="btn-pause" class="pause-btn" aria-label="Pause game"><span></span><span></span></button>
+        </div>
+      </div>
+
+      <div id="boss-bar" class="boss-bar hidden">
+        <div class="boss-head">
+          <span class="boss-name">THE SCRAP TITAN</span>
+          <span id="boss-phase">PHASE 1 / 3</span>
+        </div>
+        <div class="boss-track"><i id="boss-fill"></i></div>
+      </div>
+
+      <div id="banner" class="banner"></div>
+
+      <div class="hud-bottom">
+        <div class="weapon-plate cut-panel">
+          <div class="weapon-icon">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="4" y="19" width="17" height="11" rx="3" fill="#64779a" stroke="#070a18" stroke-width="2.6"/>
+              <rect x="18" y="16" width="25" height="13" rx="4" fill="#a9b8d6" stroke="#070a18" stroke-width="2.6"/>
+              <rect x="40" y="14" width="6" height="17" rx="2" fill="#ffd23f" stroke="#070a18" stroke-width="2.6"/>
+              <rect x="23" y="26" width="11" height="5" rx="2" fill="#40e6ff" stroke="#070a18" stroke-width="2"/>
+              <path d="M25 16v-5h8v5" fill="#1b2540" stroke="#070a18" stroke-width="2.4"/>
+            </svg>
+          </div>
+          <div class="weapon-copy">
+            <span class="hud-micro">PRIMARY WEAPON</span>
+            <b id="weapon-name">RIVET REPEATER I</b>
+            <div id="mod-list" class="mod-list"><span class="mod-empty">NO MODS YET · CLEAR A SECTOR</span></div>
+          </div>
+        </div>
+
+        <div class="ability-plate">
+          <div class="ability ready" id="ability-dash">
+            <div class="ability-top">
+              <span class="ability-key">SPACE</span>
+              <span class="ability-name">PHASE DASH</span>
+              <b id="dash-label">READY</b>
+            </div>
+            <div class="ability-track"><i id="dash-fill"></i></div>
+          </div>
+          <div class="ability ready" id="ability-pulse">
+            <div class="ability-top">
+              <span class="ability-key">Q</span>
+              <span class="ability-name">GIZMO PULSE</span>
+              <b id="pulse-label">READY</b>
+            </div>
+            <div class="ability-track"><i id="pulse-fill"></i></div>
+          </div>
+        </div>
+
+        <div class="hint-plate">
+          <span><kbd>WASD</kbd> MOVE</span>
+          <span><kbd>LMB</kbd> FIRE</span>
+          <span><kbd>SPACE</kbd> DASH</span>
+          <span><kbd>Q</kbd> PULSE</span>
+          <span><kbd>ESC</kbd> PAUSE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== TITLE -->
+    <section id="title-screen" class="screen title-screen">
+      <div class="title-halftone" aria-hidden="true"></div>
+      <header class="site-head">
+        <div class="mini-brand">
+          <span class="mini-gear">✦</span>
+          <span class="mini-name">BOLTBOUND</span>
+          <em>ROGUE PROTOCOL</em>
+        </div>
+        <nav class="site-nav" aria-label="Main menu">
+          <button class="nav-link" id="btn-howto">HOW TO PLAY</button>
+          <button class="nav-link bank-link" id="btn-workshop-top">
+            <span>WORKSHOP</span>
+            <span class="pill"><i class="bolt-ico">✦</i><b id="bank-pill-top">0</b></span>
+          </button>
+          <button class="sound-toggle icon-btn" id="btn-sound-top" aria-label="Mute sound">
+            <span class="snd-ico">♪</span><span class="snd-label">SOUND ON</span>
+          </button>
+        </nav>
+      </header>
+
+      <main class="hero-wrap">
+        <div class="hero-copy">
+          <div class="kicker">
+            <span class="pulse-dot"></span>
+            <span>ROGUELITE BULLET HELL</span>
+            <span class="kicker-sep">//</span>
+            <span id="title-run-label">RUN 01</span>
+          </div>
+
+          <h1 class="logo" aria-label="Boltbound">
+            <span class="logo-row"><span class="logo-zap">⚡</span><span class="logo-top">BOLT</span></span>
+            <span class="logo-bottom">BOUND</span>
+          </h1>
+          <div class="logo-strip">
+            <span>SCRAPSTORM PROTOCOL</span>
+            <i></i>
+            <span>GALACTIC REPAIR GUILD</span>
+          </div>
+
+          <p class="lede">
+            Grab your rivet blaster and <strong>dance through walls of hot lead</strong>. Scavenge wild mods, choose your next sector, and dismantle the Scrap Titan before the galaxy jams.
+          </p>
+
+          <div class="cta-row">
+            <button class="btn btn-primary btn-xl" id="btn-start">
+              <span class="btn-play">▶</span>
+              <span class="btn-text"><b>START RUN</b><small>6 SECTORS · ONE TITAN · ZERO MERCY</small></span>
+            </button>
+            <button class="btn btn-ghost" id="btn-workshop">
+              <span class="btn-ico">⚙</span>
+              <span class="btn-text"><b>WORKSHOP</b><small>SPEND <em id="bank-label">0</em> BOLTS ON PERKS</small></span>
+            </button>
+          </div>
+
+          <ul class="feature-row">
+            <li><b id="stat-best">—</b><span>BEST SECTOR</span></li>
+            <li><b id="stat-bank">0</b><span>BOLTS BANKED</span></li>
+            <li><b id="stat-runs">0</b><span>RUNS LOGGED</span></li>
+            <li class="feature-gold"><b>18</b><span>WEAPON MODS</span></li>
+          </ul>
+
+          <div class="key-hints">
+            <span><kbd>WASD</kbd> MOVE</span>
+            <span><kbd>MOUSE</kbd> AIM + FIRE</span>
+            <span><kbd>SPACE</kbd> DASH</span>
+            <span><kbd>Q</kbd> PULSE</span>
+          </div>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-backdrop"></div>
+          <canvas id="hero-canvas" width="640" height="640"></canvas>
+          <div class="sticker sticker-one"><small>TWIN-STICK</small><b>BULLET HELL</b></div>
+          <div class="sticker sticker-two"><small>FRESH LOOT</small><b>EVERY SECTOR</b></div>
+          <div class="art-tag">
+            <b>JUNO “SPARKPLUG” VEX</b>
+            <span>GALACTIC REPAIR GUILD // CLASS: WRENCHER</span>
+          </div>
+        </div>
+      </main>
+
+      <footer class="title-foot">
+        <div class="ticker">
+          <div class="ticker-track">
+            <span>DODGE THE WALLS OF LEAD</span><i>✦</i>
+            <span>SCAVENGE 18 WEAPON MODS</span><i>✦</i>
+            <span>PICK YOUR NEXT SECTOR</span><i>✦</i>
+            <span>BANK EVERY BOLT</span><i>✦</i>
+            <span>SCRAP THE TITAN</span><i>✦</i>
+            <span>DODGE THE WALLS OF LEAD</span><i>✦</i>
+            <span>SCAVENGE 18 WEAPON MODS</span><i>✦</i>
+            <span>PICK YOUR NEXT SECTOR</span><i>✦</i>
+            <span>BANK EVERY BOLT</span><i>✦</i>
+            <span>SCRAP THE TITAN</span><i>✦</i>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ============================================================ HOW TO -->
+    <section id="howto-screen" class="screen modal-screen hidden" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+      <div class="sheet howto-sheet">
+        <header class="sheet-head">
+          <div>
+            <span class="kicker">FIELD MANUAL // ISSUE 07</span>
+            <h2 id="howto-title">HOW TO SCRAP</h2>
+          </div>
+          <button class="icon-btn sheet-close" id="howto-close" aria-label="Close how to play">✕</button>
+        </header>
+
+        <div class="howto-grid">
+          <article class="how-card">
+            <span class="how-num">01</span>
+            <h3>MOVE + SHOOT</h3>
+            <p><kbd>WASD</kbd> / arrows to move. Aim with the mouse and hold <kbd>LMB</kbd> to fire. On touch, the left stick moves and auto-fire locks onto the nearest bot — the right stick overrides your aim.</p>
+          </article>
+          <article class="how-card">
+            <span class="how-num">02</span>
+            <h3>DODGE THE HELL</h3>
+            <p>Everything pink, orange, purple or lime wants you dead. <kbd>SPACE</kbd> dashes through bullets and shreds anything you clip. <kbd>Q</kbd> fires a Gizmo Pulse that vaporizes nearby bullets and shoves bots back.</p>
+          </article>
+          <article class="how-card">
+            <span class="how-num">03</span>
+            <h3>GET RICH, GET WEIRD</h3>
+            <p>Clear a sector, pick 1 of 3 weapon mods, then choose your next sector gate. Bolt pickups pull themselves in — spend them in the Workshop on permanent upgrades between runs. Even a scrapped run banks its bolts.</p>
+          </article>
+        </div>
+
+        <div class="enemy-title"><span>KNOW YOUR JUNK</span><i></i></div>
+        <div class="enemy-strip">
+          <div class="enemy-card" style="--c:#ff8a3d"><span class="enemy-dot">⚙</span><b>SCRAPPER</b><p>Chases to mid-range, then spits aimed fans. Strafe and punish.</p></div>
+          <div class="enemy-card" style="--c:#ff5fb2"><span class="enemy-dot">◎</span><b>SPITTER</b><p>Rooted turret. Winds up, then pops a ring of bullets. Prioritize.</p></div>
+          <div class="enemy-card" style="--c:#ff5364"><span class="enemy-dot">➤</span><b>RIPPER</b><p>Red lane = incoming charge. Sidestep, then blast its exhaust ports.</p></div>
+          <div class="enemy-card" style="--c:#c9ff5a"><span class="enemy-dot">✛</span><b>DEADEYE</b><p>Paints a thin laser line before firing a fast, narrow rail volley.</p></div>
+          <div class="enemy-card" style="--c:#ffd23f"><span class="enemy-dot">☀</span><b>POP-BOT</b><p>Runs at you and detonates into a ring. Kill it at range or dash clear.</p></div>
+          <div class="enemy-card boss-card" style="--c:#ff4d6d"><span class="enemy-dot">☠</span><b>THE SCRAP TITAN</b><p>Three phases of rings, spirals and charges. Phase 2 adds a dash; Phase 3 adds everything.</p></div>
+        </div>
+
+        <footer class="sheet-foot">
+          <p><strong>THE LOOP:</strong> clear the bay → grab a mod → pick a gate → bank bolts → upgrade → do it again.</p>
+          <button class="btn btn-primary btn-sm" id="howto-start"><span class="btn-text"><b>START RUN</b><small>ENOUGH READING</small></span></button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- =========================================================== WORKSHOP -->
+    <section id="workshop-screen" class="screen modal-screen hidden" role="dialog" aria-modal="true" aria-labelledby="workshop-title">
+      <div class="sheet workshop-sheet">
+        <header class="sheet-head">
+          <div>
+            <span class="kicker">KIP’S BACK-ALLEY GARAGE</span>
+            <h2 id="workshop-title">THE WORKSHOP</h2>
+          </div>
+          <div class="workshop-wallet">
+            <span>BOLT BANK</span>
+            <b><i class="bolt-ico">✦</i><span id="workshop-bank">0</span></b>
+          </div>
+          <button class="icon-btn sheet-close" id="workshop-close" aria-label="Close workshop">✕</button>
+        </header>
+        <p class="sheet-lede">Permanent upgrades for Juno’s rig. Parts install instantly and apply from your <strong>next run</strong>. Bolts bank whenever a run ends — even the messy ones.</p>
+        <div id="workshop-grid" class="up-grid"></div>
+        <footer class="sheet-foot">
+          <p class="workshop-note"><strong>KIP SAYS:</strong> scrap-rich gates, elites and the Titan’s bounty are the fastest way to fill that bank.</p>
+          <button class="btn btn-ghost btn-sm" id="workshop-done"><span class="btn-text"><b>BACK TO HANGAR</b></span></button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ============================================================= REWARD -->
+    <section id="reward-screen" class="screen overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="reward-title">
+      <div class="reward-inner">
+        <header class="reward-head">
+          <span class="kicker" id="reward-kicker">SECTOR CLEAR // LOOT DROP</span>
+          <h2 id="reward-title">PICK A MOD</h2>
+          <p id="reward-sub"></p>
+        </header>
+        <div id="reward-mods" class="mod-grid"></div>
+        <div id="reward-foot" class="reward-foot">
+          <button id="btn-reroll" class="reroll-btn">REROLL <span>25 ✦</span></button>
+          <div id="reward-picked" class="reward-picked">CLICK A CARD <span>OR PRESS <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></div>
+        </div>
+        <div id="reward-gates" class="reward-gates hidden">
+          <div class="gate-head"><i></i><h3>SELECT NEXT SECTOR</h3><i></i></div>
+          <div id="gate-row" class="gate-row"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================== PAUSE -->
+    <section id="pause-screen" class="screen overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-card">
+        <span class="kicker">SHIFT ON HOLD</span>
+        <h2 id="pause-title">PAUSED</h2>
+        <p>The scrap will wait. Mostly.</p>
+        <div class="pause-buttons">
+          <button id="btn-resume" class="btn btn-primary"><span class="btn-text"><b>RESUME RUN</b><small>BACK TO THE BULLETS</small></span></button>
+          <button id="btn-pause-end" class="btn btn-ghost"><span class="btn-text"><b>END RUN &amp; BANK BOLTS</b><small>SEE YOUR SCRAP REPORT</small></span></button>
+          <button id="btn-pause-quit" class="btn btn-quiet">QUIT TO HANGAR &amp; BANK</button>
+        </div>
+        <div class="pause-row">
+          <button class="sound-toggle btn btn-quiet btn-sm" id="btn-sound-pause"><span class="snd-ico">♪</span><span class="snd-label">SOUND ON</span></button>
+          <span class="pause-hint"><kbd>ESC</kbd> RESUME</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ END -->
+    <section id="end-screen" class="screen overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <div class="end-card">
+        <span class="kicker" id="end-kicker"></span>
+        <h2 id="end-title">SCRAPPED!</h2>
+        <p id="end-sub"></p>
+        <div id="end-stats" class="end-stats"></div>
+        <div id="end-mods" class="end-mods"></div>
+        <div class="end-actions">
+          <button id="btn-again" class="btn btn-primary btn-lg"></button>
+          <button id="btn-hangar" class="btn btn-ghost"><span class="btn-text"><b>BACK TO HANGAR</b><small>SPEND THAT SCRAP</small></span></button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- =============================================================== TOUCH -->
+  <div id="touch-ui" aria-hidden="true">
+    <div class="stick-zone move-zone" id="move-zone">
+      <div class="stick-base"><span>MOVE</span></div>
+      <div class="stick-knob" id="move-knob"></div>
+    </div>
+    <div class="touch-actions">
+      <button class="touch-action pulse" id="btn-pulse-touch"><b>PULSE</b><small>GIZMO</small></button>
+      <button class="touch-action dash" id="btn-dash-touch"><b>DASH</b><small>PHASE</small></button>
+    </div>
+    <div class="stick-zone aim-zone" id="aim-zone">
+      <div class="stick-base"><span>AIM</span></div>
+      <div class="stick-knob" id="aim-knob"></div>
+    </div>
+    <div class="touch-note">AUTO-FIRE ON · RIGHT STICK OVERRIDES AIM</div>
+  </div>
+</body>
+</html>
